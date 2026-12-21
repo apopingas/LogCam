@@ -5,6 +5,7 @@ struct ContentView: View {
     @StateObject private var cameraEngine = CameraEngine()
     @StateObject private var lutLoader = CubeLUTLoader()
     @StateObject private var metalRenderer = MetalCameraRenderer()
+    @StateObject private var videoRecorder = VideoRecorder()
     @State private var showLUTImporter = false
 
     var body: some View {
@@ -16,9 +17,9 @@ struct ContentView: View {
                 .ignoresSafeArea()
 
             VStack {
-                // Minimal top bar for Phase 3 verification
+                // Minimal top bar for Phase 4 verification
                 HStack(spacing: 10) {
-                    Text("\(cameraEngine.formatBadgeLabel) · \(cameraEngine.activePixelFormat.rawValue)")
+                    Text("\(cameraEngine.formatBadgeLabel) · \(videoRecorder.activeCodecLabel)")
                         .font(.system(size: 11, weight: .semibold, design: .monospaced))
                         .foregroundColor(.white.opacity(0.9))
 
@@ -76,7 +77,7 @@ struct ContentView: View {
                         .padding(10)
                         .background(Color.black.opacity(0.7))
                         .clipShape(RoundedRectangle(cornerRadius: 8))
-                } else if let error = cameraEngine.errorMessage ?? lutLoader.lastError {
+                } else if let error = cameraEngine.errorMessage ?? videoRecorder.errorMessage ?? lutLoader.lastError {
                     Text(error)
                         .font(.system(size: 11, design: .monospaced))
                         .foregroundColor(.orange)
@@ -87,25 +88,64 @@ struct ContentView: View {
                         .padding(.horizontal, 24)
                 }
 
-                // Minimal bottom telemetry for Phase 3
-                HStack(spacing: 16) {
-                    Text(cameraEngine.isoLabel)
-                    Text(cameraEngine.shutterLabel)
-                    Text(cameraEngine.kelvinLabel)
-                    Text(cameraEngine.focusModeState.rawValue)
+                // Minimal bottom telemetry & record control for Phase 4
+                VStack(spacing: 14) {
+                    if videoRecorder.isRecording {
+                        Text(videoRecorder.formattedDuration)
+                            .font(.system(size: 14, weight: .bold, design: .monospaced))
+                            .foregroundColor(.red)
+                            .padding(.horizontal, 12)
+                            .padding(.vertical, 4)
+                            .background(Color.black.opacity(0.65))
+                            .clipShape(Capsule())
+                    }
+
+                    Button {
+                        if videoRecorder.isRecording {
+                            videoRecorder.stopRecording()
+                        } else {
+                            videoRecorder.startRecording(
+                                resolution: cameraEngine.resolution,
+                                preferTenBit: cameraEngine.activePixelFormat == .tenBit,
+                                isLogProfile: metalRenderer.isLogEnabled,
+                                isNativeAppleLog: cameraEngine.isNativeAppleLogActive
+                            )
+                        }
+                    } label: {
+                        ZStack {
+                            Circle()
+                                .stroke(Color.white, lineWidth: 3)
+                                .frame(width: 70, height: 70)
+                            RoundedRectangle(cornerRadius: videoRecorder.isRecording ? 8 : 30, style: .continuous)
+                                .fill(Color.red)
+                                .frame(
+                                    width: videoRecorder.isRecording ? 30 : 58,
+                                    height: videoRecorder.isRecording ? 30 : 58
+                                )
+                        }
+                    }
+
+                    HStack(spacing: 16) {
+                        Text(cameraEngine.isoLabel)
+                        Text(cameraEngine.shutterLabel)
+                        Text(cameraEngine.kelvinLabel)
+                        Text(cameraEngine.focusModeState.rawValue)
+                    }
+                    .font(.system(size: 12, weight: .medium, design: .monospaced))
+                    .foregroundColor(.white.opacity(0.85))
+                    .padding(.horizontal, 16)
+                    .padding(.vertical, 8)
+                    .background(Color.black.opacity(0.55))
+                    .clipShape(Capsule())
                 }
-                .font(.system(size: 12, weight: .medium, design: .monospaced))
-                .foregroundColor(.white.opacity(0.85))
-                .padding(.horizontal, 16)
-                .padding(.vertical, 8)
-                .background(Color.black.opacity(0.55))
-                .clipShape(Capsule())
                 .padding(.bottom, 20)
             }
         }
         .statusBarHidden(true)
         .onAppear {
             cameraEngine.frameConsumer = metalRenderer
+            metalRenderer.logFrameConsumer = videoRecorder
+            metalRenderer.audioFrameConsumer = videoRecorder
             metalRenderer.setLUT(lutLoader.selectedLUT)
             metalRenderer.isLUTEnabled = lutLoader.isLUTEnabled
             cameraEngine.requestPermissionsAndStart()
@@ -117,6 +157,9 @@ struct ContentView: View {
             metalRenderer.setLUT(newLUT)
         }
         .onDisappear {
+            if videoRecorder.isRecording {
+                videoRecorder.stopRecording()
+            }
             cameraEngine.stopSession()
         }
         .fileImporter(

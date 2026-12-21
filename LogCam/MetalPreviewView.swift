@@ -32,6 +32,13 @@ protocol LogFrameOutputConsumer: AnyObject {
     )
 }
 
+protocol AudioFrameOutputConsumer: AnyObject {
+    func metalRenderer(
+        _ renderer: MetalCameraRenderer,
+        didReceiveAudioBuffer sampleBuffer: CMSampleBuffer
+    )
+}
+
 // MARK: - Metal Camera Renderer (Zero-copy GPU pipeline, single CIContext & CVPixelBufferPool)
 
 final class MetalCameraRenderer: NSObject, ObservableObject {
@@ -67,8 +74,9 @@ final class MetalCameraRenderer: NSObject, ObservableObject {
     private var cachedZebrasEnabled: Bool = false
     private var zebraPhase: Float = 0
 
-    // Optional consumer for VideoRecorder (Phase 4)
+    // Consumers for VideoRecorder (Phase 4)
     weak var logFrameConsumer: LogFrameOutputConsumer?
+    weak var audioFrameConsumer: AudioFrameOutputConsumer?
 
     // Optional weak MTKView reference for on-demand redraw
     weak var mtkView: MTKView?
@@ -182,7 +190,7 @@ final class MetalCameraRenderer: NSObject, ObservableObject {
         if pixelBufferPool == nil || poolWidth != width || poolHeight != height {
             var newPool: CVPixelBufferPool?
             let poolAttrs: [CFString: Any] = [
-                kCVPixelBufferPoolMinimumBufferCountKey: 4
+                kCVPixelBufferPoolMinimumBufferCountKey: 6
             ]
             let bufferAttrs: [CFString: Any] = [
                 kCVPixelBufferPixelFormatTypeKey: kCVPixelFormatType_32BGRA,
@@ -583,5 +591,9 @@ struct MetalPreviewView: UIViewRepresentable {
 extension MetalCameraRenderer: CameraFrameConsumer {
     func cameraEngine(_ engine: CameraEngine, didOutputVideoBuffer sampleBuffer: CMSampleBuffer) {
         processSampleBuffer(sampleBuffer)
+    }
+
+    func cameraEngine(_ engine: CameraEngine, didOutputAudioBuffer sampleBuffer: CMSampleBuffer) {
+        audioFrameConsumer?.metalRenderer(self, didReceiveAudioBuffer: sampleBuffer)
     }
 }
