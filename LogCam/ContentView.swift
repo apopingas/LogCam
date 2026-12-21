@@ -1,12 +1,14 @@
 import SwiftUI
 
 struct ContentView: View {
+    @StateObject private var cameraEngine = CameraEngine()
+
     var body: some View {
         ZStack {
             Color.black
                 .ignoresSafeArea()
 
-            VStack(spacing: 12) {
+            VStack(spacing: 14) {
                 HStack(spacing: 8) {
                     Text("LOG")
                         .font(.system(size: 11, weight: .bold, design: .monospaced))
@@ -21,12 +23,39 @@ struct ContentView: View {
                         .foregroundColor(.white)
                 }
 
-                Text("Apple Log · Metal LUT · 10-bit HEVC")
+                Text("\(cameraEngine.formatBadgeLabel) · \(cameraEngine.activePixelFormat.rawValue) · \(cameraEngine.activeColorSpaceLabel)")
                     .font(.system(size: 12, weight: .regular, design: .monospaced))
-                    .foregroundColor(.white.opacity(0.45))
+                    .foregroundColor(.white.opacity(0.65))
+
+                HStack(spacing: 14) {
+                    Text(cameraEngine.isoLabel)
+                    Text(cameraEngine.shutterLabel)
+                    Text(cameraEngine.kelvinLabel)
+                    Text(cameraEngine.focusModeState.rawValue)
+                }
+                .font(.system(size: 12, weight: .medium, design: .monospaced))
+                .foregroundColor(.white.opacity(0.45))
+
+                if cameraEngine.permissionDenied {
+                    Text("Permiso de cámara denegado")
+                        .font(.system(size: 12, design: .monospaced))
+                        .foregroundColor(.red.opacity(0.85))
+                } else if let error = cameraEngine.errorMessage {
+                    Text(error)
+                        .font(.system(size: 11, design: .monospaced))
+                        .foregroundColor(.orange.opacity(0.85))
+                        .multilineTextAlignment(.center)
+                        .padding(.horizontal, 24)
+                }
             }
         }
         .statusBarHidden(true)
+        .onAppear {
+            cameraEngine.requestPermissionsAndStart()
+        }
+        .onDisappear {
+            cameraEngine.stopSession()
+        }
     }
 }
 
