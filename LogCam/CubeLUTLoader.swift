@@ -1,6 +1,5 @@
 import CoreImage
 import Foundation
-import simd
 
 // MARK: - LUT Descriptor
 
@@ -183,8 +182,6 @@ final class CubeLUTLoader: ObservableObject {
     ) throws -> LUTItem {
         var title = fallbackName
         var dimension: Int?
-        var domainMin = SIMD3<Float>(0, 0, 0)
-        var domainMax = SIMD3<Float>(1, 1, 1)
         var rgbValues: [Float] = []
 
         let lines = content.components(separatedBy: .newlines)
@@ -218,25 +215,7 @@ final class CubeLUTLoader: ObservableObject {
                 continue
             }
 
-            if line.uppercased().hasPrefix("DOMAIN_MIN") {
-                let parts = line.split(whereSeparator: { $0.isWhitespace })
-                if parts.count >= 4,
-                   let r = Float(parts[1]),
-                   let g = Float(parts[2]),
-                   let b = Float(parts[3]) {
-                    domainMin = SIMD3<Float>(r, g, b)
-                }
-                continue
-            }
-
-            if line.uppercased().hasPrefix("DOMAIN_MAX") {
-                let parts = line.split(whereSeparator: { $0.isWhitespace })
-                if parts.count >= 4,
-                   let r = Float(parts[1]),
-                   let g = Float(parts[2]),
-                   let b = Float(parts[3]) {
-                    domainMax = SIMD3<Float>(r, g, b)
-                }
+            if line.uppercased().hasPrefix("DOMAIN_MIN") || line.uppercased().hasPrefix("DOMAIN_MAX") {
                 continue
             }
 

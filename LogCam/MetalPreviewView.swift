@@ -61,11 +61,11 @@ final class MetalCameraRenderer: NSObject, ObservableObject {
     private var latestLogTexture: MTLTexture?
     private var latestFrameSize: CGSize = .zero
     private var activeLUTItem: LUTItem?
-    private var _isLogEnabled: Bool = true
-    private var _isLUTEnabled: Bool = true
-    private var _inputIsAlreadyLog: Bool = false
-    private var _isZebrasEnabled: Bool = false
-    private var _zebraPhase: Float = 0
+    private var cachedLogEnabled: Bool = true
+    private var cachedLUTEnabled: Bool = true
+    private var cachedInputIsAlreadyLog: Bool = false
+    private var cachedZebrasEnabled: Bool = false
+    private var zebraPhase: Float = 0
 
     // Optional consumer for VideoRecorder (Phase 4)
     weak var logFrameConsumer: LogFrameOutputConsumer?
@@ -77,7 +77,7 @@ final class MetalCameraRenderer: NSObject, ObservableObject {
     @Published var isLogEnabled: Bool = true {
         didSet {
             stateLock.lock()
-            _isLogEnabled = isLogEnabled
+            cachedLogEnabled = isLogEnabled
             stateLock.unlock()
         }
     }
@@ -85,7 +85,7 @@ final class MetalCameraRenderer: NSObject, ObservableObject {
     @Published var isLUTEnabled: Bool = true {
         didSet {
             stateLock.lock()
-            _isLUTEnabled = isLUTEnabled
+            cachedLUTEnabled = isLUTEnabled
             stateLock.unlock()
         }
     }
@@ -93,7 +93,7 @@ final class MetalCameraRenderer: NSObject, ObservableObject {
     @Published var isZebrasEnabled: Bool = false {
         didSet {
             stateLock.lock()
-            _isZebrasEnabled = isZebrasEnabled
+            cachedZebrasEnabled = isZebrasEnabled
             stateLock.unlock()
         }
     }
@@ -149,7 +149,7 @@ final class MetalCameraRenderer: NSObject, ObservableObject {
 
     func setInputIsNativeAppleLog(_ isNativeLog: Bool) {
         stateLock.lock()
-        _inputIsAlreadyLog = isNativeLog
+        cachedInputIsAlreadyLog = isNativeLog
         stateLock.unlock()
     }
 
@@ -295,8 +295,8 @@ final class MetalCameraRenderer: NSObject, ObservableObject {
         let isBT2020 = Self.bufferUsesBT2020Matrix(pixelBuffer)
 
         stateLock.lock()
-        let logOn = _isLogEnabled
-        let alreadyLog = _inputIsAlreadyLog
+        let logOn = cachedLogEnabled
+        let alreadyLog = cachedInputIsAlreadyLog
         stateLock.unlock()
 
         var params = LogProcessingParams(
@@ -447,13 +447,13 @@ extension MetalCameraRenderer: MTKViewDelegate {
         stateLock.lock()
         let texture = latestLogTexture
         let frameSize = latestFrameSize
-        let useLUT = _isLUTEnabled && lutFilter != nil
+        let useLUT = cachedLUTEnabled && lutFilter != nil
         let filter = lutFilter
-        let zebrasOn = _isZebrasEnabled
+        let zebrasOn = cachedZebrasEnabled
         if zebrasOn {
-            _zebraPhase = fmod(_zebraPhase + 0.08, 2.0)
+            zebraPhase = fmod(zebraPhase + 0.08, 2.0)
         }
-        let phase = _zebraPhase
+        let phase = zebraPhase
         stateLock.unlock()
 
         guard let sourceTexture = texture else {
