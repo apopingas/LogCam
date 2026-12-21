@@ -436,6 +436,37 @@ final class MetalCameraRenderer: NSObject, ObservableObject {
             return SIMD2<Float>(drawableAspect / contentAspect, 1.0)
         }
     }
+
+    /// Maps a SwiftUI tap location inside the aspect-fill preview view to normalized AVCaptureDevice coordinates.
+    func devicePoint(forViewPoint point: CGPoint, in viewSize: CGSize) -> CGPoint {
+        stateLock.lock()
+        let contentSize = latestFrameSize
+        stateLock.unlock()
+
+        guard viewSize.width > 0, viewSize.height > 0 else {
+            return CGPoint(x: 0.5, y: 0.5)
+        }
+
+        let normX = Float(point.x / viewSize.width)
+        let normY = Float(point.y / viewSize.height)
+        let scale = Self.aspectFillScale(contentSize: contentSize, drawableSize: viewSize)
+
+        let texX = min(max((normX - 0.5) * scale.x + 0.5, 0.0), 1.0)
+        let texY = min(max((normY - 0.5) * scale.y + 0.5, 0.0), 1.0)
+
+        // Rear camera sensor coordinate space is landscape-right rotated 90° relative to portrait preview.
+        return CGPoint(x: CGFloat(texY), y: CGFloat(1.0 - texX))
+    }
+
+    /// Releases cached GPU texture references and flushes texture cache when stopping or backgrounding.
+    func releaseCachedFrame() {
+        stateLock.lock()
+        latestLogTexture = nil
+        stateLock.unlock()
+        if let textureCache {
+            CVMetalTextureCacheFlush(textureCache, 0)
+        }
+    }
 }
 
 // MARK: - MTKViewDelegate (Displays Preview with Optional LUT ONLY on Screen)
